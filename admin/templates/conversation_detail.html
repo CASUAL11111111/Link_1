@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>💬 对话详情</h2><a href="/conversations" style="color:#1890ff;text-decoration:none;font-size:13px">← 返回对话列表</a></div>
+<div class="content">
+    <div class="card">
+        <div class="card-title">对话信息</div>
+        <div class="detail-grid">
+            <div class="detail-item"><label>对话ID</label><span>{{ conversation.id }}</span></div>
+            <div class="detail-item"><label>所属用户</label><span>{{ user.email if user else '-' }}</span></div>
+            <div class="detail-item"><label>标题</label><span>{{ conversation.title or '-' }}</span></div>
+            <div class="detail-item"><label>Thread ID</label><span style="font-size:12px;word-break:break-all">{{ conversation.thread_id }}</span></div>
+            <div class="detail-item"><label>创建时间</label><span>{{ conversation.created_at.strftime('%Y-%m-%d %H:%M:%S') if conversation.created_at else '-' }}</span></div>
+            <div class="detail-item"><label>更新时间</label><span>{{ conversation.updated_at.strftime('%Y-%m-%d %H:%M:%S') if conversation.updated_at else '-' }}</span></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">📝 消息记录 ({{ messages|length }} 条)</div>
+        {% if messages %}
+            {% for msg in messages %}
+            <div class="message-card {{ 'user' if msg.role == 'user' else '' }}">
+                <div class="msg-header">
+                    <span class="badge {{ 'badge-green' if msg.role == 'user' else 'badge-blue' }}">{{ msg.role }}</span>
+                    <span style="margin-left:8px;color:#999">{{ msg.created_at.strftime('%Y-%m-%d %H:%M:%S') if msg.created_at else '' }}</span>
+                </div>
+                <div class="msg-content">{{ msg.content }}</div>
+                {% if msg.images and msg.images != '[]' %}
+                <div class="msg-images">
+                    {% set imgs = msg.images | string %}
+                    {% if imgs.startswith('[') and imgs.endswith(']') and imgs != '[]' %}
+                        {% for img in imgs[1:-1].split(',') %}
+                            {% set img_src = img.strip().strip('"').strip("'") %}
+                            {% if img_src %}
+                            <img src="{{ img_src }}" alt="图片" onerror="this.style.display='none'">
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% if msg.tool_calls and msg.tool_calls != '[]' %}
+                <div class="msg-tools">🛠 工具调用: {{ msg.tool_calls[:200] }}{% if msg.tool_calls|length > 200 %}...{% endif %}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty">暂无消息</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

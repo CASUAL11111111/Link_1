@@ -13,6 +13,7 @@ import {
   Switch,
   Image,
   Slider,
+  Tag,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -22,6 +23,8 @@ import {
   DeleteOutlined,
   InboxOutlined,
   DownloadOutlined,
+  HistoryOutlined,
+  ClearOutlined,
 } from "@ant-design/icons";
 import { useAuthStore } from "../stores/authStore";
 import { textToImage, imageEdit } from "../api";
@@ -48,10 +51,35 @@ const CLAUDE_COLORS = {
   activeBg: "#e8e4f8",
 };
 
+interface TtsHistoryItem {
+  id: string;
+  prompt: string;
+  negative_prompt: string;
+  size: string;
+  n: number;
+  images: string[];
+  created_at: number;
+}
+
+interface EditHistoryItem {
+  id: string;
+  prompt: string;
+  negative_prompt: string;
+  images: string[];
+  results: string[];
+  size: string;
+  n: number;
+  created_at: number;
+}
+
 function ImageGenerationPage() {
   const navigate = useNavigate();
   const { isLoggedIn, checkAuth, loading: authLoading } = useAuthStore();
   const [activeTab, setActiveTab] = useState("text-to-image");
+
+  const [showHistory, setShowHistory] = useState(false);
+  const [ttsHistory, setTtsHistory] = useState<TtsHistoryItem[]>([]);
+  const [editHistory, setEditHistory] = useState<EditHistoryItem[]>([]);
 
   const [ttsPrompt, setTtsPrompt] = useState("");
   const [ttsNegativePrompt, setTtsNegativePrompt] = useState("");
@@ -82,6 +110,120 @@ function ImageGenerationPage() {
       navigate("/login");
     }
   }, [isLoggedIn, authLoading]);
+
+  useEffect(() => {
+    const savedTtsHistory = localStorage.getItem("image_tts_history");
+    if (savedTtsHistory) {
+      try {
+        setTtsHistory(JSON.parse(savedTtsHistory));
+      } catch {
+        // ignore parse errors
+      }
+    }
+
+    const savedEditHistory = localStorage.getItem("image_edit_history");
+    if (savedEditHistory) {
+      try {
+        setEditHistory(JSON.parse(savedEditHistory));
+      } catch {
+        // ignore parse errors
+      }
+    }
+  }, []);
+
+  const saveTtsHistory = (prompt: string, negativePrompt: string, size: string, n: number, images: string[]) => {
+    const newItem: TtsHistoryItem = {
+      id: `tts-${Date.now()}`,
+      prompt,
+      negative_prompt: negativePrompt,
+      size,
+      n,
+      images,
+      created_at: Date.now(),
+    };
+    setTtsHistory((prev) => {
+      const updated = [newItem, ...prev].slice(0, 50);
+      localStorage.setItem("image_tts_history", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const saveEditHistory = (prompt: string, negativePrompt: string, images: string[], results: string[], size: string, n: number) => {
+    const newItem: EditHistoryItem = {
+      id: `edit-${Date.now()}`,
+      prompt,
+      negative_prompt: negativePrompt,
+      images,
+      results,
+      size,
+      n,
+      created_at: Date.now(),
+    };
+    setEditHistory((prev) => {
+      const updated = [newItem, ...prev].slice(0, 50);
+      localStorage.setItem("image_edit_history", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const deleteTtsHistory = (id: string) => {
+    setTtsHistory((prev) => {
+      const updated = prev.filter((item) => item.id !== id);
+      localStorage.setItem("image_tts_history", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const deleteEditHistory = (id: string) => {
+    setEditHistory((prev) => {
+      const updated = prev.filter((item) => item.id !== id);
+      localStorage.setItem("image_edit_history", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const clearAllHistory = () => {
+    setTtsHistory([]);
+    setEditHistory([]);
+    localStorage.removeItem("image_tts_history");
+    localStorage.removeItem("image_edit_history");
+    message.success("历史记录已清空");
+  };
+
+  const loadTtsHistory = (item: TtsHistoryItem) => {
+    setTtsPrompt(item.prompt);
+    setTtsNegativePrompt(item.negative_prompt);
+    setTtsSize(item.size);
+    setTtsN(item.n);
+    setTtsImages(item.images);
+    setShowHistory(false);
+    setActiveTab("text-to-image");
+  };
+
+  const loadEditHistory = (item: EditHistoryItem) => {
+    setEditImages(item.images);
+    setEditPrompt(item.prompt);
+    setEditNegativePrompt(item.negative_prompt);
+    setEditSize(item.size);
+    setEditN(item.n);
+    setEditResults(item.results);
+    setShowHistory(false);
+    setActiveTab("image-edit");
+  };
+
+  const formatTime = (timestamp: number) => {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+    if (minutes < 1) return "刚刚";
+    if (minutes < 60) return `${minutes}分钟前`;
+    if (hours < 24) return `${hours}小时前`;
+    if (days < 7) return `${days}天前`;
+    return date.toLocaleDateString("zh-CN");
+  };
 
   const getErrorMessage = (resp: any, fallback: string): string => {
     const code = resp?.error_code || "";
@@ -123,6 +265,7 @@ function ImageGenerationPage() {
       });
       if (resp.success && resp.images.length > 0) {
         setTtsImages(resp.images);
+        saveTtsHistory(ttsPrompt.trim(), ttsNegativePrompt.trim(), ttsSize, ttsN, resp.images);
         message.success(`成功生成 ${resp.images.length} 张图片`);
       } else {
         message.error(getErrorMessage(resp, "生成失败"));
@@ -174,6 +317,7 @@ function ImageGenerationPage() {
       });
       if (resp.success && resp.images.length > 0) {
         setEditResults(resp.images);
+        saveEditHistory(editPrompt.trim(), editNegativePrompt.trim(), editImages, resp.images, editSize, editN);
         message.success(`成功生成 ${resp.images.length} 张图片`);
       } else {
         message.error(getErrorMessage(resp, "编辑失败"));
@@ -252,6 +396,30 @@ function ImageGenerationPage() {
       ),
       children: (
         <div style={{ maxWidth: 900, margin: "0 auto", padding: "24px 24px" }}>
+          <div style={{ marginBottom: 16, display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <Button
+              type="text"
+              size="small"
+              icon={<HistoryOutlined />}
+              onClick={() => setShowHistory(true)}
+              style={{ fontSize: 12 }}
+            >
+              历史记录
+            </Button>
+            <Button
+              type="text"
+              size="small"
+              icon={<ClearOutlined />}
+              onClick={() => {
+                setTtsPrompt("");
+                setTtsNegativePrompt("");
+                setTtsImages([]);
+              }}
+              style={{ fontSize: 12 }}
+            >
+              清空
+            </Button>
+          </div>
           <div style={{ marginBottom: 24 }}>
             <Text style={{ fontSize: 14, fontWeight: 500, color: CLAUDE_COLORS.textPrimary, display: "block", marginBottom: 8 }}>
               提示词
@@ -404,6 +572,31 @@ function ImageGenerationPage() {
       ),
       children: (
         <div style={{ maxWidth: 900, margin: "0 auto", padding: "24px 24px" }}>
+          <div style={{ marginBottom: 16, display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <Button
+              type="text"
+              size="small"
+              icon={<HistoryOutlined />}
+              onClick={() => setShowHistory(true)}
+              style={{ fontSize: 12 }}
+            >
+              历史记录
+            </Button>
+            <Button
+              type="text"
+              size="small"
+              icon={<ClearOutlined />}
+              onClick={() => {
+                setEditImages([]);
+                setEditPrompt("");
+                setEditNegativePrompt("");
+                setEditResults([]);
+              }}
+              style={{ fontSize: 12 }}
+            >
+              清空
+            </Button>
+          </div>
           <div style={{ marginBottom: 24 }}>
             <Text style={{ fontSize: 14, fontWeight: 500, color: CLAUDE_COLORS.textPrimary, display: "block", marginBottom: 8 }}>
               上传图片（1-3张）
@@ -661,6 +854,236 @@ function ImageGenerationPage() {
           />
         </div>
       </Content>
+
+      {showHistory && (
+        <>
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: "rgba(0,0,0,0.3)",
+              zIndex: 100,
+            }}
+            onClick={() => setShowHistory(false)}
+          />
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              width: 420,
+              height: "100%",
+              background: CLAUDE_COLORS.mainBg,
+              boxShadow: "-4px 0 16px rgba(0,0,0,0.1)",
+              zIndex: 101,
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <div style={{ padding: "16px", borderBottom: `1px solid ${CLAUDE_COLORS.sidebarBorder}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 16, fontWeight: 600, color: CLAUDE_COLORS.textPrimary }}>
+                历史记录
+              </Text>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  onClick={clearAllHistory}
+                  style={{ fontSize: 12 }}
+                >
+                  清空全部
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  onClick={() => setShowHistory(false)}
+                  style={{ fontSize: 12 }}
+                >
+                  关闭
+                </Button>
+              </div>
+            </div>
+
+            <div style={{ flex: 1, overflow: "auto", padding: 16 }}>
+              <Tabs
+                defaultActiveKey="tts"
+                size="small"
+                items={[
+                  {
+                    key: "tts",
+                    label: `文生图 (${ttsHistory.length})`,
+                    children: (
+                      <div>
+                        {ttsHistory.length === 0 ? (
+                          <div style={{ textAlign: "center", padding: "40px 0", color: CLAUDE_COLORS.textSecondary }}>
+                            <HistoryOutlined style={{ fontSize: 32, marginBottom: 8, display: "block" }} />
+                            <Text>暂无文生图历史记录</Text>
+                          </div>
+                        ) : (
+                          ttsHistory.map((item) => (
+                            <div
+                              key={item.id}
+                              style={{
+                                padding: 12,
+                                marginBottom: 8,
+                                borderRadius: 8,
+                                border: `1px solid ${CLAUDE_COLORS.sidebarBorder}`,
+                                background: CLAUDE_COLORS.messageBg,
+                                cursor: "pointer",
+                              }}
+                              onClick={() => loadTtsHistory(item)}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                                <Tag color="blue" style={{ margin: 0 }}>
+                                  {item.size} · {item.n}张
+                                </Tag>
+                                <div style={{ display: "flex", gap: 4 }}>
+                                  <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<DeleteOutlined style={{ fontSize: 12 }} />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deleteTtsHistory(item.id);
+                                    }}
+                                    style={{ fontSize: 12, padding: "2px 4px", height: "auto" }}
+                                  />
+                                </div>
+                              </div>
+                              <Text style={{ fontSize: 13, color: CLAUDE_COLORS.textPrimary, display: "block", marginBottom: 8 }}>
+                                {item.prompt.slice(0, 60)}...
+                              </Text>
+                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                {item.images.map((img, idx) => (
+                                  <img
+                                    key={idx}
+                                    src={img}
+                                    alt={`tts-${idx}`}
+                                    style={{
+                                      width: 80,
+                                      height: 80,
+                                      objectFit: "cover",
+                                      borderRadius: 6,
+                                      cursor: "pointer",
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      window.open(img, "_blank");
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                              <Text style={{ fontSize: 11, color: CLAUDE_COLORS.textSecondary, display: "block", marginTop: 8 }}>
+                                {formatTime(item.created_at)}
+                              </Text>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "edit",
+                    label: `图像编辑 (${editHistory.length})`,
+                    children: (
+                      <div>
+                        {editHistory.length === 0 ? (
+                          <div style={{ textAlign: "center", padding: "40px 0", color: CLAUDE_COLORS.textSecondary }}>
+                            <HistoryOutlined style={{ fontSize: 32, marginBottom: 8, display: "block" }} />
+                            <Text>暂无图像编辑历史记录</Text>
+                          </div>
+                        ) : (
+                          editHistory.map((item) => (
+                            <div
+                              key={item.id}
+                              style={{
+                                padding: 12,
+                                marginBottom: 8,
+                                borderRadius: 8,
+                                border: `1px solid ${CLAUDE_COLORS.sidebarBorder}`,
+                                background: CLAUDE_COLORS.messageBg,
+                                cursor: "pointer",
+                              }}
+                              onClick={() => loadEditHistory(item)}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                                <Tag color="green" style={{ margin: 0 }}>
+                                  {item.size} · {item.n}张
+                                </Tag>
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  icon={<DeleteOutlined style={{ fontSize: 12 }} />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    deleteEditHistory(item.id);
+                                  }}
+                                  style={{ fontSize: 12, padding: "2px 4px", height: "auto" }}
+                                />
+                              </div>
+                              <Text style={{ fontSize: 13, color: CLAUDE_COLORS.textPrimary, display: "block", marginBottom: 8 }}>
+                                {item.prompt.slice(0, 60)}...
+                              </Text>
+                              <Text style={{ fontSize: 12, color: CLAUDE_COLORS.textSecondary, display: "block", marginBottom: 8 }}>
+                                原图: {item.images.length}张 → 结果: {item.results.length}张
+                              </Text>
+                              <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                                {item.images.slice(0, 2).map((img, idx) => (
+                                  <img
+                                    key={`orig-${idx}`}
+                                    src={img}
+                                    alt={`orig-${idx}`}
+                                    style={{
+                                      width: 40,
+                                      height: 40,
+                                      objectFit: "cover",
+                                      borderRadius: 4,
+                                      border: "1px solid #ccc",
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      window.open(img, "_blank");
+                                    }}
+                                  />
+                                ))}
+                                <Text style={{ fontSize: 12, color: CLAUDE_COLORS.textSecondary, alignSelf: "center" }}>→</Text>
+                                {item.results.slice(0, 2).map((img, idx) => (
+                                  <img
+                                    key={`res-${idx}`}
+                                    src={img}
+                                    alt={`res-${idx}`}
+                                    style={{
+                                      width: 40,
+                                      height: 40,
+                                      objectFit: "cover",
+                                      borderRadius: 4,
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      window.open(img, "_blank");
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                              <Text style={{ fontSize: 11, color: CLAUDE_COLORS.textSecondary, display: "block", marginTop: 8 }}>
+                                {formatTime(item.created_at)}
+                              </Text>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            </div>
+          </div>
+        </>
+      )}
     </Layout>
   );
 }

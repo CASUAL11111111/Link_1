@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>📚 知识库详情</h2><a href="/knowledge" style="color:#1890ff;text-decoration:none;font-size:13px">← 返回知识库列表</a></div>
+<div class="content">
+    <div class="card">
+        <div class="card-title">知识库信息</div>
+        <div class="detail-grid">
+            <div class="detail-item"><label>知识库ID</label><span>{{ kb.id }}</span></div>
+            <div class="detail-item"><label>所属用户</label><span>{{ user.email if user else '-' }}</span></div>
+            <div class="detail-item"><label>名称</label><span>{{ kb.name }}</span></div>
+            <div class="detail-item"><label>集合名称</label><span>{{ kb.collection_name }}</span></div>
+            <div class="detail-item"><label>描述</label><span>{{ kb.description or '-' }}</span></div>
+            <div class="detail-item"><label>文件数</label><span>{{ kb.file_count }}</span></div>
+            <div class="detail-item"><label>创建时间</label><span>{{ kb.created_at.strftime('%Y-%m-%d %H:%M:%S') if kb.created_at else '-' }}</span></div>
+            <div class="detail-item"><label>更新时间</label><span>{{ kb.updated_at.strftime('%Y-%m-%d %H:%M:%S') if kb.updated_at else '-' }}</span></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">📁 文件列表 ({{ files|length }} 个)</div>
+        {% if files %}
+        <table>
+            <thead><tr><th>ID</th><th>文件名</th><th>大小</th><th>路径</th><th>上传时间</th></tr></thead>
+            <tbody>
+            {% for f in files %}
+            <tr>
+                <td>{{ f.id }}</td>
+                <td>{{ f.filename }}</td>
+                <td>{{ (f.file_size / 1024) | round(1) if f.file_size else 0 }} KB</td>
+                <td style="font-size:12px;word-break:break-all;max-width:300px">{{ f.file_path }}</td>
+                <td>{{ f.created_at.strftime('%Y-%m-%d %H:%M:%S') if f.created_at else '-' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">暂无文件</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

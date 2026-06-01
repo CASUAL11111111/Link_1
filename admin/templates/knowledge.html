@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>📚 知识库管理</h2></div>
+<div class="content">
+    <div class="card">
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="搜索知识库名称或用户邮箱..." value="{{ search }}">
+            <button class="btn btn-primary" onclick="doSearch()">搜索</button>
+            <button class="btn" style="background:#f0f0f0" onclick="location.href='/knowledge'">重置</button>
+        </div>
+        <div id="table-container">加载中...</div>
+    </div>
+</div>
+<script>
+let currentPage = {{ page }};
+let currentSearch = '{{ search }}';
+
+function doSearch() {
+    currentSearch = document.getElementById('search-input').value;
+    currentPage = 1;
+    loadData();
+}
+
+function goPage(p) { currentPage = p; loadData(); }
+
+async function loadData() {
+    const container = document.getElementById('table-container');
+    container.innerHTML = '加载中...';
+    const res = await fetch(`/api/knowledge?page=${currentPage}&search=${encodeURIComponent(currentSearch)}`);
+    const data = await res.json();
+
+    if (data.knowledge_bases.length === 0) {
+        container.innerHTML = '<div class="empty">暂无知识库数据</div>';
+        return;
+    }
+
+    let html = '<table><thead><tr><th>ID</th><th>用户</th><th>名称</th><th>描述</th><th>文件数</th><th>创建时间</th><th>操作</th></tr></thead><tbody>';
+    data.knowledge_bases.forEach(kb => {
+        html += `<tr>
+            <td>${kb.id}</td>
+            <td>${kb.user_email}</td>
+            <td>${kb.name}</td>
+            <td>${kb.description || '-'}</td>
+            <td><span class="badge badge-blue">${kb.file_count}</span></td>
+            <td>${kb.created_at}</td>
+            <td>
+                <a class="btn btn-primary btn-sm" href="/knowledge/${kb.id}">详情</a>
+                <button class="btn btn-danger btn-sm" onclick="apiDelete('/api/knowledge/${kb.id}')">删除</button>
+            </td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+
+    if (data.total_pages > 1) {
+        html += '<div class="pagination">';
+        if (currentPage > 1) html += `<a href="javascript:goPage(${currentPage-1})">上一页</a>`;
+        for (let i = 1; i <= data.total_pages; i++) {
+            html += (i === currentPage) ? `<span class="current">${i}</span>` : `<a href="javascript:goPage(${i})">${i}</a>`;
+        }
+        if (currentPage < data.total_pages) html += `<a href="javascript:goPage(${currentPage+1})">下一页</a>`;
+        html += '<span style="font-size:13px;color:#999">共 ' + data.total + ' 条</span></div>';
+    }
+    container.innerHTML = html;
+}
+
+loadData();
+</script>
+{% endblock %}

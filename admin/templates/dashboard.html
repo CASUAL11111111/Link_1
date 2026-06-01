@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>📊 仪表盘</h2><span style="color:#999;font-size:13px">Link 系统概览</span></div>
+<div class="content">
+    <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-label">总用户数</div><div class="stat-value">--</div></div>
+        <div class="stat-card"><div class="stat-label">总对话数</div><div class="stat-value">--</div></div>
+        <div class="stat-card"><div class="stat-label">总消息数</div><div class="stat-value">--</div></div>
+        <div class="stat-card"><div class="stat-label">知识库数</div><div class="stat-value">--</div></div>
+        <div class="stat-card"><div class="stat-label">知识库文件</div><div class="stat-value">--</div></div>
+        <div class="stat-card"><div class="stat-label">近7日新增用户</div><div class="stat-value">--</div></div>
+        <div class="stat-card"><div class="stat-label">近7日消息数</div><div class="stat-value">--</div></div>
+    </div>
+
+    <div class="chart-container" style="margin-bottom:24px;">
+        <div class="chart-box">
+            <h3>近7日消息趋势</h3>
+            <div id="message-trend" style="color:#999;font-size:13px;">加载中...</div>
+        </div>
+        <div class="chart-box">
+            <h3>近7日新增用户趋势</h3>
+            <div id="user-trend" style="color:#999;font-size:13px;">加载中...</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">📝 最近消息</div>
+        <div class="recent-list" id="recent-list" style="color:#999;font-size:13px;">加载中...</div>
+    </div>
+</div>
+
+<script>
+async function loadStats() {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+
+    const stats = document.getElementById('stats-grid').children;
+    stats[0].querySelector('.stat-value').textContent = data.total_users;
+    stats[1].querySelector('.stat-value').textContent = data.total_conversations;
+    stats[2].querySelector('.stat-value').textContent = data.total_messages;
+    stats[3].querySelector('.stat-value').textContent = data.total_kbs;
+    stats[4].querySelector('.stat-value').textContent = data.total_kb_files;
+    stats[5].querySelector('.stat-value').textContent = data.new_users_7d;
+    stats[6].querySelector('.stat-value').textContent = data.new_messages_7d;
+
+    renderTrend('message-trend', data.message_trend);
+    renderTrend('user-trend', data.user_trend);
+
+    const recentList = document.getElementById('recent-list');
+    if (data.recent_messages.length === 0) {
+        recentList.innerHTML = '<div class="empty">暂无消息</div>';
+    } else {
+        recentList.innerHTML = data.recent_messages.map(m => `
+            <div class="recent-item">
+                <span class="r-email">${m.email}</span>
+                <span class="badge ${m.role === 'user' ? 'badge-green' : 'badge-blue'}">${m.role}</span>
+                <span class="r-time">${m.created_at}</span>
+                <div class="r-content">${m.content}</div>
+            </div>
+        `).join('');
+    }
+}
+
+function renderTrend(containerId, data) {
+    const container = document.getElementById(containerId);
+    if (!data || data.length === 0) {
+        container.innerHTML = '<div class="empty">暂无数据</div>';
+        return;
+    }
+    const maxCount = Math.max(...data.map(d => d.count), 1);
+    container.innerHTML = `
+        <div class="bar-chart">
+            ${data.map(d => `
+                <div class="bar-item">
+                    <div class="bar-count">${d.count}</div>
+                    <div class="bar" style="height:${Math.max((d.count / maxCount) * 120, 2)}px"></div>
+                    <div class="bar-label">${d.date.slice(5)}</div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+loadStats();
+</script>
+{% endblock %}

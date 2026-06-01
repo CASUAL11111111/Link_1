@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Link 管理后台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+        .layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 240px; background: #001529; color: #fff; flex-shrink: 0; }
+        .sidebar .logo { padding: 20px; font-size: 20px; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sidebar .logo span { color: #1890ff; }
+        .sidebar nav { padding: 8px 0; }
+        .sidebar nav a { display: flex; align-items: center; padding: 12px 24px; color: rgba(255,255,255,0.65); text-decoration: none; font-size: 14px; transition: all 0.2s; }
+        .sidebar nav a:hover { color: #fff; background: rgba(255,255,255,0.08); }
+        .sidebar nav a.active { color: #fff; background: #1890ff; }
+        .sidebar nav a .icon { margin-right: 10px; font-size: 16px; width: 20px; text-align: center; }
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .header { background: #fff; padding: 0 24px; height: 56px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .header h2 { font-size: 16px; font-weight: 500; }
+        .content { padding: 24px; flex: 1; overflow-y: auto; }
+        .card { background: #fff; border-radius: 8px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        .card-title { font-size: 16px; font-weight: 500; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+        th { background: #fafafa; font-weight: 500; color: #666; }
+        tr:hover { background: #fafafa; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+        .badge-green { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+        .badge-blue { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+        .badge-orange { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+        .badge-red { background: #fff1f0; color: #f5222d; border: 1px solid #ffa39e; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: #fff; border-radius: 8px; padding: 20px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        .stat-card .stat-label { font-size: 14px; color: #666; margin-bottom: 8px; }
+        .stat-card .stat-value { font-size: 28px; font-weight: 600; color: #1890ff; }
+        .stat-card .stat-sub { font-size: 12px; color: #999; margin-top: 4px; }
+        .btn { display: inline-block; padding: 8px 16px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; text-decoration: none; transition: all 0.2s; }
+        .btn-primary { background: #1890ff; color: #fff; }
+        .btn-primary:hover { background: #40a9ff; }
+        .btn-danger { background: #f5222d; color: #fff; }
+        .btn-danger:hover { background: #ff4d4f; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+        .btn-link { background: none; color: #1890ff; border: none; cursor: pointer; font-size: 13px; text-decoration: none; }
+        .btn-link:hover { color: #40a9ff; }
+        .search-box { margin-bottom: 16px; display: flex; gap: 8px; }
+        .search-box input { flex: 1; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; outline: none; }
+        .search-box input:focus { border-color: #1890ff; box-shadow: 0 0 0 2px rgba(24,144,255,0.2); }
+        .pagination { display: flex; gap: 8px; align-items: center; margin-top: 16px; justify-content: center; }
+        .pagination a, .pagination span { padding: 6px 12px; border-radius: 6px; font-size: 13px; text-decoration: none; border: 1px solid #d9d9d9; color: #333; }
+        .pagination a:hover { border-color: #1890ff; color: #1890ff; }
+        .pagination .current { background: #1890ff; color: #fff; border-color: #1890ff; }
+        .pagination .disabled { color: #ccc; border-color: #f0f0f0; cursor: not-allowed; }
+        .empty { text-align: center; padding: 40px; color: #999; font-size: 14px; }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .detail-item { margin-bottom: 12px; }
+        .detail-item label { font-size: 13px; color: #999; display: block; margin-bottom: 4px; }
+        .detail-item span { font-size: 14px; color: #333; }
+        .message-card { margin-bottom: 12px; padding: 12px 16px; border-radius: 8px; background: #fafafa; border-left: 3px solid #1890ff; }
+        .message-card.user { border-left-color: #52c41a; background: #f6ffed; }
+        .message-card .msg-header { font-size: 12px; color: #999; margin-bottom: 4px; }
+        .message-card .msg-content { font-size: 14px; color: #333; white-space: pre-wrap; word-break: break-word; }
+        .message-card .msg-images { margin-top: 8px; }
+        .message-card .msg-images img { max-width: 200px; max-height: 150px; border-radius: 4px; margin-right: 4px; }
+        .message-card .msg-tools { margin-top: 8px; padding: 8px; background: #f0f0f0; border-radius: 4px; font-size: 12px; color: #666; }
+        .chart-container { display: flex; gap: 24px; flex-wrap: wrap; }
+        .chart-box { flex: 1; min-width: 300px; background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        .chart-box h3 { font-size: 14px; color: #666; margin-bottom: 12px; }
+        .bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 150px; padding-top: 20px; }
+        .bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
+        .bar { width: 100%; max-width: 40px; background: #1890ff; border-radius: 4px 4px 0 0; transition: height 0.3s; min-height: 2px; }
+        .bar-label { font-size: 10px; color: #999; margin-top: 4px; }
+        .bar-count { font-size: 11px; color: #333; margin-bottom: 2px; }
+        .recent-list { max-height: 400px; overflow-y: auto; }
+        .recent-item { padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+        .recent-item .r-email { color: #1890ff; font-weight: 500; }
+        .recent-item .r-time { color: #999; font-size: 12px; }
+        .recent-item .r-content { color: #666; margin-top: 2px; }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="logo">⚡ <span>Link</span> 管理后台</div>
+            <nav>
+                <a href="/dashboard" class="{{ 'active' if active == 'dashboard' else '' }}">
+                    <span class="icon">📊</span> 仪表盘
+                </a>
+                <a href="/users" class="{{ 'active' if active == 'users' else '' }}">
+                    <span class="icon">👥</span> 用户管理
+                </a>
+                <a href="/conversations" class="{{ 'active' if active == 'conversations' else '' }}">
+                    <span class="icon">💬</span> 对话管理
+                </a>
+                <a href="/knowledge" class="{{ 'active' if active == 'knowledge' else '' }}">
+                    <span class="icon">📚</span> 知识库管理
+                </a>
+                <a href="/verification-codes" class="{{ 'active' if active == 'verification' else '' }}">
+                    <span class="icon">🔑</span> 验证码记录
+                </a>
+            </nav>
+        </aside>
+        <div class="main">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+    <script>
+        function confirmDelete(msg) { return confirm(msg || '确定要删除吗？此操作不可恢复。'); }
+        async function apiDelete(url) {
+            if (!confirmDelete()) return;
+            try {
+                const res = await fetch(url, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.ok) { alert('删除成功'); location.reload(); }
+                else { alert('删除失败: ' + (data.detail || '未知错误')); }
+            } catch(e) { alert('请求失败: ' + e.message); }
+        }
+    </script>
+</body>
+</html>

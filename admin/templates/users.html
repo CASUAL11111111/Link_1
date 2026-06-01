@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>👥 用户管理</h2></div>
+<div class="content">
+    <div class="card">
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="搜索邮箱或昵称..." value="{{ search }}">
+            <button class="btn btn-primary" onclick="doSearch()">搜索</button>
+            <button class="btn" style="background:#f0f0f0" onclick="location.href='/users'">重置</button>
+        </div>
+        <div id="table-container">加载中...</div>
+    </div>
+</div>
+<script>
+let currentPage = {{ page }};
+let currentSearch = '{{ search }}';
+
+function doSearch() {
+    currentSearch = document.getElementById('search-input').value;
+    currentPage = 1;
+    loadUsers();
+}
+
+function goPage(p) {
+    currentPage = p;
+    loadUsers();
+}
+
+async function loadUsers() {
+    const container = document.getElementById('table-container');
+    container.innerHTML = '加载中...';
+    const res = await fetch(`/api/users?page=${currentPage}&search=${encodeURIComponent(currentSearch)}`);
+    const data = await res.json();
+
+    if (data.users.length === 0) {
+        container.innerHTML = '<div class="empty">暂无用户数据</div>';
+        return;
+    }
+
+    let html = '<table><thead><tr><th>ID</th><th>邮箱</th><th>昵称</th><th>注册时间</th><th>操作</th></tr></thead><tbody>';
+    data.users.forEach(u => {
+        html += `<tr>
+            <td>${u.id}</td>
+            <td>${u.email}</td>
+            <td>${u.nickname || '-'}</td>
+            <td>${u.created_at}</td>
+            <td>
+                <a class="btn btn-primary btn-sm" href="/users/${u.id}">详情</a>
+                <button class="btn btn-danger btn-sm" onclick="apiDelete('/api/users/${u.id}')">删除</button>
+            </td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+
+    if (data.total_pages > 1) {
+        html += '<div class="pagination">';
+        if (currentPage > 1) html += `<a href="javascript:goPage(${currentPage - 1})">上一页</a>`;
+        for (let i = 1; i <= data.total_pages; i++) {
+            if (i === currentPage) html += `<span class="current">${i}</span>`;
+            else html += `<a href="javascript:goPage(${i})">${i}</a>`;
+        }
+        if (currentPage < data.total_pages) html += `<a href="javascript:goPage(${currentPage + 1})">下一页</a>`;
+        html += '<span style="font-size:13px;color:#999">共 ' + data.total + ' 条</span></div>';
+    }
+
+    container.innerHTML = html;
+}
+
+loadUsers();
+</script>
+{% endblock %}

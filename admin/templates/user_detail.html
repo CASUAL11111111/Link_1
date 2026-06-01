@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>👤 用户详情</h2><a href="/users" style="color:#1890ff;text-decoration:none;font-size:13px">← 返回用户列表</a></div>
+<div class="content">
+    <div class="card">
+        <div class="card-title">基本信息</div>
+        <div class="detail-grid">
+            <div class="detail-item"><label>用户ID</label><span>{{ user.id }}</span></div>
+            <div class="detail-item"><label>邮箱</label><span>{{ user.email }}</span></div>
+            <div class="detail-item"><label>昵称</label><span>{{ user.nickname or '-' }}</span></div>
+            <div class="detail-item"><label>注册时间</label><span>{{ user.created_at.strftime('%Y-%m-%d %H:%M:%S') if user.created_at else '-' }}</span></div>
+            <div class="detail-item"><label>最近更新</label><span>{{ user.updated_at.strftime('%Y-%m-%d %H:%M:%S') if user.updated_at else '-' }}</span></div>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">对话数</div>
+            <div class="stat-value">{{ conv_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">消息数</div>
+            <div class="stat-value">{{ msg_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">知识库数</div>
+            <div class="stat-value">{{ kb_count }}</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">📋 对话列表</div>
+        <div id="conversations-container">加载中...</div>
+    </div>
+</div>
+<script>
+let convPage = 1;
+
+async function loadConversations() {
+    const container = document.getElementById('conversations-container');
+    container.innerHTML = '加载中...';
+    const res = await fetch(`/api/users/{{ user.id }}/conversations?page=${convPage}`);
+    const data = await res.json();
+
+    if (data.conversations.length === 0) {
+        container.innerHTML = '<div class="empty">暂无对话</div>';
+        return;
+    }
+
+    let html = '<table><thead><tr><th>ID</th><th>标题</th><th>消息数</th><th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
+    data.conversations.forEach(c => {
+        html += `<tr>
+            <td>${c.id}</td>
+            <td>${c.title || '-'}</td>
+            <td>${c.message_count}</td>
+            <td>${c.created_at}</td>
+            <td>${c.updated_at}</td>
+            <td>
+                <a class="btn btn-primary btn-sm" href="/conversations/${c.id}">查看</a>
+                <button class="btn btn-danger btn-sm" onclick="apiDelete('/api/conversations/${c.id}')">删除</button>
+            </td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+
+    if (data.total_pages > 1) {
+        html += '<div class="pagination">';
+        if (convPage > 1) html += `<a href="javascript:convPage=${convPage-1};loadConversations()">上一页</a>`;
+        for (let i = 1; i <= data.total_pages; i++) {
+            if (i === convPage) html += `<span class="current">${i}</span>`;
+            else html += `<a href="javascript:convPage=${i};loadConversations()">${i}</a>`;
+        }
+        if (convPage < data.total_pages) html += `<a href="javascript:convPage=${convPage+1};loadConversations()">下一页</a>`;
+        html += '</div>';
+    }
+
+    container.innerHTML = html;
+}
+
+loadConversations();
+</script>
+{% endblock %}

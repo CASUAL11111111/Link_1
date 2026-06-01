@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header"><h2>🔑 验证码记录</h2></div>
+<div class="content">
+    <div class="card">
+        <div id="table-container">加载中...</div>
+    </div>
+</div>
+<script>
+let currentPage = {{ page }};
+
+function goPage(p) { currentPage = p; loadData(); }
+
+async function loadData() {
+    const container = document.getElementById('table-container');
+    container.innerHTML = '加载中...';
+    const res = await fetch(`/api/verification-codes?page=${currentPage}`);
+    const data = await res.json();
+
+    if (data.codes.length === 0) {
+        container.innerHTML = '<div class="empty">暂无验证码记录</div>';
+        return;
+    }
+
+    let html = '<table><thead><tr><th>ID</th><th>邮箱</th><th>验证码</th><th>用途</th><th>状态</th><th>过期时间</th><th>创建时间</th></tr></thead><tbody>';
+    data.codes.forEach(c => {
+        html += `<tr>
+            <td>${c.id}</td>
+            <td>${c.email}</td>
+            <td>${c.code}</td>
+            <td><span class="badge badge-blue">${c.purpose}</span></td>
+            <td>${c.used ? '<span class="badge badge-red">已使用</span>' : '<span class="badge badge-green">未使用</span>'}</td>
+            <td>${c.expires_at}</td>
+            <td>${c.created_at}</td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+
+    if (data.total_pages > 1) {
+        html += '<div class="pagination">';
+        if (currentPage > 1) html += `<a href="javascript:goPage(${currentPage-1})">上一页</a>`;
+        for (let i = 1; i <= data.total_pages; i++) {
+            html += (i === currentPage) ? `<span class="current">${i}</span>` : `<a href="javascript:goPage(${i})">${i}</a>`;
+        }
+        if (currentPage < data.total_pages) html += `<a href="javascript:goPage(${currentPage+1})">下一页</a>`;
+        html += '<span style="font-size:13px;color:#999">共 ' + data.total + ' 条</span></div>';
+    }
+    container.innerHTML = html;
+}
+
+loadData();
+</script>
+{% endblock %}
